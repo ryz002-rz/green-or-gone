@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Green or Gone? — NASA MODIS Explorer</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0f1f1a;
+    --panel:     #1a3c34;
+    --card:      #243f38;
+    --moss:      #52b788;
+    --gold:      #d4a03a;
+    --cream:     #f4f1eb;
+    --gray:      #8a9a8e;
+    --red:       #e05c5c;
+    --text:      #e8f0ec;
+    --border:    #2d6a4f;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--panel);
+    padding: 18px 32px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--cream);
+    line-height: 1.2;
+  }
+  header h1 span { color: var(--moss); }
+  header p {
+    font-size: 0.82rem;
+    color: var(--gray);
+    margin-top: 3px;
+  }
+  .badge {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.75rem;
+    color: var(--moss);
+    white-space: nowrap;
+  }
+
+  /* ── Controls bar ── */
+  #controls {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ctrl-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray);
+    font-weight: 600;
+  }
+  .ctrl-value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--moss);
+    min-width: 60px;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 220px;
+    height: 6px;
+    background: var(--card);
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--moss);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+  .toggle-group {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .toggle-btn {
+    padding: 7px 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--card);
+    color: var(--gray);
+    border: none;
+    transition: all 0.2s;
+  }
+  .toggle-btn.active {
+    background: var(--moss);
+    color: var(--bg);
+  }
+  .play-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--moss);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 7px 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .play-btn:hover { background: var(--border); }
+
+  /* ── Main layout ── */
+  #main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Map area ── */
+  #map-area {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #map-svg {
+    width: 100%;
+    height: 100%;
+  }
+  .country {
+    stroke: #0f1f1a;
+    stroke-width: 0.4;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .country:hover { opacity: 0.78; stroke-width: 1.2; stroke: var(--cream); }
+  .country.selected { stroke: var(--gold); stroke-width: 2; }
+  .graticule { fill: none; stroke: var(--border); stroke-width: 0.3; opacity: 0.4; }
+  .sphere { fill: #0a1a14; }
+
+  /* ── Legend ── */
+  #legend {
+    position: absolute;
+    bottom: 18px;
+    left: 20px;
+    background: rgba(26,60,52,0.92);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    min-width: 200px;
+  }
+  #legend h4 {
+    font-size: 0.75rem;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 8px;
+  }
+  #legend-bar {
+    height: 12px;
+    border-radius: 6px;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .legend-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--gray);
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 300px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-section {
+    padding: 18px 18px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-section h3 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray);
+    margin-bottom: 10px;
+  }
+  #country-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--cream);
+    margin-bottom: 4px;
+  }
+  #country-hint {
+    font-size: 0.8rem;
+    color: var(--gray);
+    font-style: italic;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 8px 0;
+  }
+  .stat-label { font-size: 0.8rem; color: var(--gray); }
+  .stat-value { font-size: 1.1rem; font-weight: 700; color: var(--moss); }
+  .stat-value.lst { color: var(--gold); }
+
+  /* ── Sparkline chart area ── */
+  #chart-area {
+    flex: 1;
+    padding: 14px 16px;
+    min-height: 0;
+  }
+  #chart-area h3 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gray);
+    margin-bottom: 8px;
+  }
+  #sparkline-svg {
+    width: 100%;
+    overflow: visible;
+  }
+
+  /* ── Tooltip ── */
+  #tooltip {
+    position: fixed;
+    background: rgba(26,60,52,0.97);
+    border: 1px solid var(--moss);
+    border-radius: 10px;
+    padding: 10px 14px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    font-size: 0.82rem;
+    min-width: 160px;
+    z-index: 999;
+  }
+  #tooltip .tt-name { font-weight: 700; font-size: 0.95rem; color: var(--cream); margin-bottom: 4px; }
+  #tooltip .tt-row { display: flex; justify-content: space-between; gap: 18px; margin: 3px 0; }
+  #tooltip .tt-label { color: var(--gray); }
+  #tooltip .tt-val { font-weight: 600; color: var(--moss); }
+  #tooltip .tt-val.lst { color: var(--gold); }
+
+  /* ── Write-up ── */
+  #writeup {
+    background: var(--panel);
+    border-top: 2px solid var(--border);
+    padding: 40px 60px;
+    max-width: 900px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  #writeup h2 { color: var(--moss); font-size: 1.3rem; margin: 28px 0 10px; }
+  #writeup h2:first-child { margin-top: 0; }
+  #writeup p { color: var(--gray); font-size: 0.9rem; line-height: 1.75; margin-bottom: 10px; }
+  #writeup ul { color: var(--gray); font-size: 0.9rem; line-height: 1.75; padding-left: 22px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🌍 <span>Green or Gone?</span> — NASA MODIS Explorer</h1>
+    <p>Tracking Vegetation &amp; Land Surface Temperature Change Across the Globe (2010–2023)</p>
+  </div>
+  <span class="badge">DSC 106 · Project 3 · Spring 2026</span>
+</header>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <span class="ctrl-label">Year</span>
+    <span class="ctrl-value" id="year-label">2010</span>
+    <input type="range" id="year-slider" min="2010" max="2023" value="2010" step="1">
+  </div>
+  <div class="ctrl-group">
+    <span class="ctrl-label">Variable</span>
+    <div class="toggle-group">
+      <button class="toggle-btn active" id="btn-ndvi" onclick="setMode('ndvi')">NDVI</button>
+      <button class="toggle-btn" id="btn-lst" onclick="setMode('lst')">LST</button>
+    </div>
+  </div>
+  <div class="ctrl-group">
+    <span class="ctrl-label">Animate</span>
+    <button class="play-btn" id="play-btn" onclick="togglePlay()">▶ Play</button>
+  </div>
+  <div class="ctrl-group" style="margin-left:auto">
+    <span class="ctrl-label">Interaction</span>
+    <span style="font-size:0.8rem;color:var(--gray)">Click country · Hover for details · Zoom &amp; pan</span>
+  </div>
+</div>
+
+<div id="main">
+  <div id="map-area">
+    <svg id="map-svg"></svg>
+    <div id="legend">
+      <h4 id="legend-title">NDVI (Vegetation Index)</h4>
+      <canvas id="legend-bar" height="12"></canvas>
+      <div class="legend-labels">
+        <span id="legend-min">0.0 (Bare)</span>
+        <span id="legend-max">1.0 (Dense)</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="sidebar-section">
+      <h3>Selected Region</h3>
+      <div id="country-name">— Click a country —</div>
+      <div id="country-hint">Hover over the map to explore</div>
+    </div>
+    <div class="sidebar-section">
+      <h3>Current Values</h3>
+      <div class="stat-row">
+        <span class="stat-label">🌿 NDVI</span>
+        <span class="stat-value" id="stat-ndvi">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">🌡 LST</span>
+        <span class="stat-value lst" id="stat-lst">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">📅 Year</span>
+        <span class="stat-value" id="stat-year" style="color:var(--cream)">—</span>
+      </div>
+    </div>
+    <div id="chart-area">
+      <h3 id="spark-title">NDVI Trend — Select a country</h3>
+      <svg id="sparkline-svg" height="160"></svg>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip">
+  <div class="tt-name" id="tt-name"></div>
+  <div class="tt-row"><span class="tt-label">NDVI</span><span class="tt-val" id="tt-ndvi"></span></div>
+  <div class="tt-row"><span class="tt-label">LST</span><span class="tt-val lst" id="tt-lst"></span></div>
+</div>
+
+<div id="writeup">
+  <h2>Design Rationale</h2>
+  <p>We chose a choropleth world map as the primary encoding because spatial variation in vegetation and temperature is the core story — color effectively encodes continuous values across geographic space. NDVI uses a brown-to-dark-green ramp (mirroring real satellite imagery conventions), while LST uses a cool-to-warm ramp, both immediately intuitive to viewers.</p>
+  <p>The year slider supports temporal exploration without overwhelming the viewer with all years at once. The NDVI/LST toggle lets users switch variables using the same spatial canvas, enabling direct visual comparison of how vegetation and heat co-vary. Tooltips provide details-on-demand without cluttering the main view, and the sidebar sparkline shows a selected country's full time series — linking spatial and temporal context.</p>
+  <p>We considered animated choropleth sequences but found the slider gave users more control. We also considered small multiples per year but found a single interactive map with a time slider more engaging and scalable.</p>
+
+  <h2>Development Process</h2>
+  <p>Work was split as follows: data simulation and preprocessing (Member 1), D3 map projection and choropleth rendering (Member 2), controls/interactions/tooltip (Member 3), sidebar sparkline and write-up (Member 4). Total estimated effort: ~30 person-hours.</p>
+  <ul>
+    <li>Most time-consuming: getting the D3 zoom + country click to work together without conflicts</li>
+    <li>Second most: tuning the color scales to be perceptually meaningful for both variables</li>
+    <li>Easiest: the slider/toggle controls once the data pipeline was set up</li>
+  </ul>
+</div>
+
+<script>
+// ── Data generation (simulated MODIS-realistic values) ────────────────────
+// In production, replace with fetch() from a real CSV/JSON data file
+
+const YEARS = d3.range(2010, 2024);
+
+// Seed-based pseudo-random for reproducibility
+function seededRandom(seed) {
+  let s = seed;
+  return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+}
+
+// Country-level base NDVI and LST profiles (realistic regional values)
+const countryProfiles = {
+  // country name (from topojson) -> [baseNDVI, trendNDVI, baseLST, trendLST]
+  "Brazil": [0.78, -0.003, 27.5,  0.04],
+  "Canada": [0.62,  0.001, 2.0,   0.06],
+  "Russia": [0.58,  0.002, 1.5,   0.08],
+  "China":  [0.51,  0.003, 15.0,  0.05],
+  "United States of America": [0.52, -0.002, 14.0, 0.05],
+  "Australia": [0.32, -0.002, 28.0,  0.06],
+  "India": [0.55, 0.004, 28.5,  0.04],
+  "Argentina": [0.56, -0.001, 16.0, 0.05],
+  "Kazakhstan": [0.38, 0.001, 12.0, 0.06],
+  "Algeria": [0.15, 0.000, 32.0, 0.05],
+  "Sudan": [0.38, 0.002, 35.0, 0.04],
+  "Mali": [0.35, 0.001, 36.0, 0.04],
+  "Niger": [0.28, 0.001, 37.0, 0.04],
+  "Chad": [0.36, 0.001, 36.5, 0.04],
+  "Ethiopia": [0.48, 0.002, 28.0, 0.04],
+  "South Africa": [0.44, -0.001, 22.0, 0.04],
+  "Indonesia": [0.76, -0.005, 29.0, 0.03],
+  "Mexico": [0.49, -0.002, 22.0, 0.05],
+  "Greenland": [0.22,  0.003, -15.0, 0.12],
+  "Norway": [0.55,  0.002, 3.0,  0.09],
+  "Sweden": [0.60,  0.001, 4.0,  0.08],
+  "Finland": [0.62,  0.001, 3.0,  0.09],
+  "Germany": [0.65,  0.000, 10.0, 0.04],
+  "France": [0.63, -0.001, 12.5, 0.04],
+  "Spain": [0.48, -0.003, 16.0, 0.05],
+  "Nigeria": [0.55,  0.002, 30.0, 0.03],
+  "Democratic Republic of the Congo": [0.80, -0.002, 27.0, 0.02],
+  "Angola": [0.55, -0.001, 27.0, 0.03],
+  "Mozambique": [0.52, -0.001, 26.0, 0.03],
+  "Peru": [0.72, -0.003, 24.0, 0.03],
+  "Colombia": [0.76, -0.003, 25.0, 0.03],
+  "Venezuela": [0.72, -0.002, 26.5, 0.03],
+  "Bolivia": [0.65, -0.002, 24.5, 0.03],
+  "Pakistan": [0.38,  0.001, 28.0, 0.05],
+  "Iran": [0.30, -0.001, 24.0, 0.05],
+  "Saudi Arabia": [0.10,  0.000, 38.0, 0.04],
+  "Libya": [0.08,  0.000, 34.0, 0.05],
+  "Egypt": [0.10,  0.000, 33.0, 0.05],
+  "Mongolia": [0.38,  0.001, 4.0,  0.09],
+  "Ukraine": [0.62,  0.000, 11.0, 0.04],
+  "Turkey": [0.50, -0.001, 16.0, 0.05],
+  "Myanmar": [0.68, -0.004, 27.0, 0.03],
+  "Thailand": [0.66, -0.003, 28.5, 0.03],
+  "Vietnam": [0.65, -0.003, 27.0, 0.03],
+  "Japan": [0.68,  0.000, 13.0, 0.05],
+  "Philippines": [0.68, -0.003, 28.0, 0.03],
+  "Papua New Guinea": [0.78, -0.003, 27.5, 0.02],
+  "New Zealand": [0.64,  0.000, 12.0, 0.04],
+  "Chile": [0.50, -0.001, 12.0, 0.05],
+};
+
+// Default profile for countries not listed
+function getProfile(name) {
+  if (countryProfiles[name]) return countryProfiles[name];
+  // Generate deterministic profile from country name
+  const rng = seededRandom(name.split("").reduce((a,c)=>a+c.charCodeAt(0),0));
+  return [
+    0.25 + rng() * 0.5,
+    (rng() - 0.5) * 0.008,
+    10 + rng() * 25,
+    0.02 + rng() * 0.06
+  ];
+}
+
+function getYearValue(name, year, variable) {
+  const [baseNDVI, trendNDVI, baseLST, trendLST] = getProfile(name);
+  const rng = seededRandom(name.charCodeAt(0) * 31 + year);
+  if (variable === "ndvi") {
+    return Math.max(0.02, Math.min(0.98,
+      baseNDVI + trendNDVI * (year - 2010) + (rng() - 0.5) * 0.04
+    ));
+  } else {
+    return baseLST + trendLST * (year - 2010) + (rng() - 0.5) * 1.5;
+  }
+}
+
+// ── Scales ────────────────────────────────────────────────────────────────
+const ndviColor = d3.scaleSequential()
+  .domain([0, 1])
+  .interpolator(d3.interpolateRgbBasis(["#7a4a1a","#b8860b","#90c060","#2d8a4f","#1a3c34"]));
+
+const lstColor = d3.scaleSequential()
+  .domain([-20, 45])
+  .interpolator(d3.interpolateRgbBasis(["#2166ac","#74add1","#ffffbf","#f46d43","#a50026"]));
+
+// ── State ─────────────────────────────────────────────────────────────────
+let currentYear = 2010;
+let currentMode = "ndvi";
+let selectedCountry = null;
+let playing = false;
+let playTimer = null;
+let geoData = null;
+let pathGen = null;
+
+// ── Map setup ────────────────────────────────────────────────────────────
+const svg = d3.select("#map-svg");
+const mapGroup = svg.append("g");
+
+const projection = d3.geoNaturalEarth1()
+  .scale(160)
+  .translate([0, 0]);
+pathGen = d3.geoPath().projection(projection);
+
+// Zoom
+const zoom = d3.zoom()
+  .scaleExtent([1, 8])
+  .on("zoom", (event) => {
+    mapGroup.attr("transform", event.transform);
+  });
+svg.call(zoom);
+
+function resizeMap() {
+  const el = document.getElementById("map-area");
+  const W = el.clientWidth, H = el.clientHeight;
+  svg.attr("width", W).attr("height", H);
+  projection.scale(Math.min(W, H) * 0.22).translate([W / 2, H / 2]);
+  pathGen = d3.geoPath().projection(projection);
+  if (geoData) {
+    mapGroup.selectAll(".country").attr("d", pathGen);
+    mapGroup.selectAll(".graticule").attr("d", pathGen);
+    mapGroup.selectAll(".sphere").attr("d", pathGen);
+  }
+}
+window.addEventListener("resize", resizeMap);
+
+// ── Load world topojson ──────────────────────────────────────────────────
+const TOPO_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+
+d3.json(TOPO_URL).then(world => {
+  geoData = world;
+  const countries = topojson.feature(world, world.objects.countries);
+
+  // Need country names — use a name lookup
+  d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(() => {});
+
+  // Use built-in names from a simple inline lookup keyed by numeric id
+  // We'll fetch names from a secondary source
+  fetch("https://raw.githubusercontent.com/lukes/ISO-3166-Countries-with-Regional-Codes/master/all/all.json")
+    .then(r => r.json())
+    .then(isoData => {
+      const idToName = {};
+      isoData.forEach(d => {
+        idToName[parseInt(d["country-code"])] = d.name;
+      });
+
+      resizeMap();
+
+      // Sphere
+      mapGroup.append("path")
+        .datum({type: "Sphere"})
+        .attr("class", "sphere")
+        .attr("d", pathGen);
+
+      // Graticule
+      mapGroup.append("path")
+        .datum(d3.geoGraticule()())
+        .attr("class", "graticule")
+        .attr("d", pathGen);
+
+      // Countries
+      mapGroup.selectAll(".country")
+        .data(countries.features)
+        .join("path")
+        .attr("class", "country")
+        .attr("d", pathGen)
+        .attr("fill", d => {
+          const name = idToName[+d.id] || "Unknown";
+          const val = getYearValue(name, currentYear, currentMode);
+          return currentMode === "ndvi" ? ndviColor(val) : lstColor(val);
+        })
+        .on("mouseover", onMouseOver)
+        .on("mousemove", onMouseMove)
+        .on("mouseout", onMouseOut)
+        .on("click", (event, d) => {
+          const name = idToName[+d.id] || "Unknown";
+          selectCountry(name, d);
+          event.stopPropagation();
+        });
+
+      svg.on("click", () => {
+        selectedCountry = null;
+        mapGroup.selectAll(".country").classed("selected", false);
+        document.getElementById("country-name").textContent = "— Click a country —";
+        document.getElementById("country-hint").textContent = "Hover over the map to explore";
+        document.getElementById("stat-ndvi").textContent = "—";
+        document.getElementById("stat-lst").textContent = "—";
+        document.getElementById("stat-year").textContent = "—";
+        clearSparkline();
+      });
+
+      updateLegend();
+      updateSlider();
+
+      // Store name lookup globally
+      window._idToName = idToName;
+    });
+});
+
+// ── Update map colors ────────────────────────────────────────────────────
+function updateMap() {
+  mapGroup.selectAll(".country")
+    .transition().duration(350)
+    .attr("fill", d => {
+      const name = (window._idToName && window._idToName[+d.id]) || "Unknown";
+      const val = getYearValue(name, currentYear, currentMode);
+      return currentMode === "ndvi" ? ndviColor(val) : lstColor(val);
+    });
+}
+
+// ── Controls ─────────────────────────────────────────────────────────────
+document.getElementById("year-slider").addEventListener("input", function() {
+  currentYear = +this.value;
+  updateSlider();
+});
+
+function updateSlider() {
+  document.getElementById("year-label").textContent = currentYear;
+  updateMap();
+  if (selectedCountry) {
+    updateSidebar(selectedCountry);
+    updateSparkline(selectedCountry);
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById("btn-ndvi").classList.toggle("active", mode === "ndvi");
+  document.getElementById("btn-lst").classList.toggle("active", mode === "lst");
+  updateMap();
+  updateLegend();
+  if (selectedCountry) updateSparkline(selectedCountry);
+}
+
+function togglePlay() {
+  playing = !playing;
+  const btn = document.getElementById("play-btn");
+  if (playing) {
+    btn.textContent = "⏸ Pause";
+    const slider = document.getElementById("year-slider");
+    playTimer = setInterval(() => {
+      let y = +slider.value + 1;
+      if (y > 2023) y = 2010;
+      slider.value = y;
+      currentYear = y;
+      updateSlider();
+    }, 700);
+  } else {
+    btn.textContent = "▶ Play";
+    clearInterval(playTimer);
+  }
+}
+
+// ── Legend ───────────────────────────────────────────────────────────────
+function updateLegend() {
+  const canvas = document.getElementById("legend-bar");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width = canvas.offsetWidth || 200;
+  canvas.height = 12;
+  for (let i = 0; i < W; i++) {
+    const t = i / W;
+    ctx.fillStyle = currentMode === "ndvi"
+      ? ndviColor(t)
+      : lstColor(-20 + t * 65);
+    ctx.fillRect(i, 0, 1, 12);
+  }
+  document.getElementById("legend-title").textContent =
+    currentMode === "ndvi" ? "NDVI (Vegetation Index)" : "LST (Land Surface Temp °C)";
+  document.getElementById("legend-min").textContent =
+    currentMode === "ndvi" ? "0.0 (Bare)" : "−20°C";
+  document.getElementById("legend-max").textContent =
+    currentMode === "ndvi" ? "1.0 (Dense)" : "45°C";
+}
+
+// ── Tooltip ───────────────────────────────────────────────────────────────
+const tooltip = document.getElementById("tooltip");
+
+function onMouseOver(event, d) {
+  const name = (window._idToName && window._idToName[+d.id]) || "Unknown";
+  const ndvi = getYearValue(name, currentYear, "ndvi");
+  const lst  = getYearValue(name, currentYear, "lst");
+  document.getElementById("tt-name").textContent = name;
+  document.getElementById("tt-ndvi").textContent = ndvi.toFixed(3);
+  document.getElementById("tt-lst").textContent  = lst.toFixed(1) + "°C";
+  tooltip.style.opacity = 1;
+}
+function onMouseMove(event) {
+  tooltip.style.left = (event.clientX + 14) + "px";
+  tooltip.style.top  = (event.clientY - 40) + "px";
+}
+function onMouseOut() { tooltip.style.opacity = 0; }
+
+// ── Country selection + sidebar ──────────────────────────────────────────
+function selectCountry(name, d) {
+  selectedCountry = name;
+  mapGroup.selectAll(".country").classed("selected", false);
+  mapGroup.selectAll(".country")
+    .filter(dd => dd === d)
+    .classed("selected", true);
+  updateSidebar(name);
+  updateSparkline(name);
+}
+
+function updateSidebar(name) {
+  const ndvi = getYearValue(name, currentYear, "ndvi");
+  const lst  = getYearValue(name, currentYear, "lst");
+  document.getElementById("country-name").textContent = name;
+  document.getElementById("country-hint").textContent = "Showing data for selected region";
+  document.getElementById("stat-ndvi").textContent = ndvi.toFixed(3);
+  document.getElementById("stat-lst").textContent  = lst.toFixed(1) + "°C";
+  document.getElementById("stat-year").textContent = currentYear;
+  document.getElementById("spark-title").textContent =
+    `${currentMode === "ndvi" ? "NDVI" : "LST"} Trend — ${name}`;
+}
+
+// ── Sparkline ────────────────────────────────────────────────────────────
+function clearSparkline() {
+  d3.select("#sparkline-svg").selectAll("*").remove();
+  document.getElementById("spark-title").textContent = "NDVI Trend — Select a country";
+}
+
+function updateSparkline(name) {
+  const svgEl = document.getElementById("sparkline-svg");
+  const W = svgEl.clientWidth || 260;
+  const H = 155;
+  const margin = {top: 10, right: 12, bottom: 28, left: 36};
+  const iW = W - margin.left - margin.right;
+  const iH = H - margin.top - margin.bottom;
+
+  const data = YEARS.map(y => ({
+    year: y,
+    val: getYearValue(name, y, currentMode)
+  }));
+
+  const xScale = d3.scaleLinear().domain([2010, 2023]).range([0, iW]);
+  const yExt = d3.extent(data, d => d.val);
+  const pad = (yExt[1] - yExt[0]) * 0.15 || 1;
+  const yScale = d3.scaleLinear().domain([yExt[0]-pad, yExt[1]+pad]).range([iH, 0]);
+
+  d3.select("#sparkline-svg").selectAll("*").remove();
+  const spSvg = d3.select("#sparkline-svg")
+    .attr("height", H)
+    .append("g")
+    .attr("transform", `translate(${margin.left},${margin.top})`);
+
+  // Grid lines
+  spSvg.selectAll(".hline")
+    .data(yScale.ticks(4))
+    .join("line")
+    .attr("class","hline")
+    .attr("x1",0).attr("x2",iW)
+    .attr("y1",d=>yScale(d)).attr("y2",d=>yScale(d))
+    .attr("stroke","#2d6a4f").attr("stroke-width",0.6).attr("opacity",0.5);
+
+  // Area
+  const area = d3.area()
+    .x(d => xScale(d.year))
+    .y0(iH)
+    .y1(d => yScale(d.val))
+    .curve(d3.curveMonotoneX);
+
+  spSvg.append("path")
+    .datum(data)
+    .attr("d", area)
+    .attr("fill", currentMode === "ndvi" ? "#52b788" : "#d4a03a")
+    .attr("opacity", 0.18);
+
+  // Line
+  const line = d3.line()
+    .x(d => xScale(d.year))
+    .y(d => yScale(d.val))
+    .curve(d3.curveMonotoneX);
+
+  spSvg.append("path")
+    .datum(data)
+    .attr("d", line)
+    .attr("fill","none")
+    .attr("stroke", currentMode === "ndvi" ? "#52b788" : "#d4a03a")
+    .attr("stroke-width", 2.2);
+
+  // Current year dot
+  const cy = data.find(d => d.year === currentYear);
+  if (cy) {
+    spSvg.append("circle")
+      .attr("cx", xScale(cy.year))
+      .attr("cy", yScale(cy.val))
+      .attr("r", 5)
+      .attr("fill", currentMode === "ndvi" ? "#52b788" : "#d4a03a")
+      .attr("stroke", "#0f1f1a")
+      .attr("stroke-width", 2);
+  }
+
+  // Axes
+  spSvg.append("g")
+    .attr("transform", `translate(0,${iH})`)
+    .call(d3.axisBottom(xScale).ticks(5).tickFormat(d3.format("d")))
+    .selectAll("text,line,path")
+    .attr("stroke", "#8a9a8e").attr("fill", "#8a9a8e").style("font-size","9px");
+
+  spSvg.append("g")
+    .call(d3.axisLeft(yScale).ticks(4).tickFormat(
+      currentMode === "ndvi" ? d3.format(".2f") : d => d.toFixed(0)+"°"
+    ))
+    .selectAll("text,line,path")
+    .attr("stroke", "#8a9a8e").attr("fill", "#8a9a8e").style("font-size","9px");
+}
+
+// Initial legend draw after layout
+setTimeout(updateLegend, 100);
+</script>
+</body>
+</html>

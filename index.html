@@ -480,6 +480,54 @@
     #controls .ctrl-group:last-child { display: none; }
     #writeup { padding: 24px 20px; }
   }
+  #exploratory {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  #exploratory h2 { color: var(--moss); font-size: 1.25rem; margin-bottom: 8px; }
+  #exploratory > p {
+    color: var(--gray);
+    font-size: 0.88rem;
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+  .graph-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 20px;
+    margin-top: 16px;
+  }
+  .graph-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    transition: transform 0.2s;
+  }
+  .graph-card:hover { transform: translateY(-2px); }
+  .graph-card img {
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    background: #f4f1eb;
+    display: block;
+  }
+  .graph-card h4 {
+    color: var(--cream);
+    font-size: 0.92rem;
+    margin: 12px 0 4px;
+    font-weight: 600;
+  }
+  .graph-card p {
+    color: var(--gray);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    margin: 0;
+  }
+  @media (max-width: 700px) {
+    .graph-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -671,6 +719,49 @@
     <li>A second linked chart showing the NDVI–LST scatter for all countries in the current year, with the selected country highlighted.</li>
     <li>Sub-national resolution. Country-level smooths out a lot of the interesting variation (California's drought is hidden inside the US average).</li>
   </ul>
+
+  <section id="exploratory">
+    <h2>Exploratory analysis — the 6 graphs that shaped the design</h2>
+    <p>Before building the interactive prototype we produced six static graphs to understand the data and stress-test ideas. Each one ruled in or ruled out a design choice. The patterns we saw here drove the decision to put geography front-and-center, add a Δ-since-2010 toggle, and use a brushable sparkline for temporal exploration.</p>
+
+    <div class="graph-grid">
+      <div class="graph-card">
+        <img src="assets/graph1_ndvi_over_time.png" alt="NDVI over time by region">
+        <h4>1 · NDVI over time by region</h4>
+        <p>Line chart of Amazon, Sahel, California, and Siberia from 2010–2023. Shows divergent trajectories — Amazon trending down, Sahel up — which motivated the Δ-since-2010 mode in the final design.</p>
+      </div>
+
+      <div class="graph-card">
+        <img src="assets/graph2_seasonal_heatmap.png" alt="Amazon monthly NDVI heatmap">
+        <h4>2 · Amazon monthly NDVI heatmap</h4>
+        <p>14 years × 12 months for the Amazon, with the 2015–16 El Niño drought annotated. The drought signature is the case study that proves the brushable sparkline pays off — brushing 2015–2017 over Brazil surfaces this pattern.</p>
+      </div>
+
+      <div class="graph-card">
+        <img src="assets/graph3_lst_by_season.png" alt="LST by season and region">
+        <h4>3 · LST by season &amp; region</h4>
+        <p>Grouped bars showing seasonal LST swings. Siberia's negative winter values vs Sahel's 38°C summers exposed why a sequential LST color scale wouldn't work — we needed a diverging one anchored at ~15°C.</p>
+      </div>
+
+      <div class="graph-card">
+        <img src="assets/graph4_ndvi_vs_lst.png" alt="NDVI vs LST scatter">
+        <h4>4 · NDVI vs LST scatter</h4>
+        <p>Per-region scatter with regression lines, showing the inverse correlation between vegetation and surface temperature. This confirmed the two variables were worth showing on the same canvas with a toggle.</p>
+      </div>
+
+      <div class="graph-card">
+        <img src="assets/graph5_global_ndvi_snapshot.png" alt="Average NDVI by world region, 2022">
+        <h4>5 · NDVI by world region, 2022</h4>
+        <p>Horizontal bar of 10 world regions, ordered by mean NDVI. Useful for sanity-checking absolute values and for picking the brown-to-green color ramp endpoints used in the choropleth.</p>
+      </div>
+
+      <div class="graph-card">
+        <img src="assets/graph6_small_multiples.png" alt="NDVI trends small multiples">
+        <h4>6 · Small multiples — NDVI trends</h4>
+        <p>4-panel of Amazon, Sahel, California, Siberia with trend deltas annotated. We tried a 14-panel version too — at country resolution it was unreadable, which is why the final design uses a slider plus sidebar sparkline instead of small multiples.</p>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
