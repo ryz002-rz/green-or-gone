@@ -4,20 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Green or Gone? — NASA MODIS Explorer</title>
-<script src="https://d3js.org/d3.v7.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson.min.js"></script>
-<script>
-  // Fallback if jsdelivr is blocked or fails
-  if (typeof topojson === 'undefined') {
-    document.write('<script src="https://unpkg.com/topojson-client@3/dist/topojson.min.js"><\/script>');
-  }
-</script>
-<script>
-  // Second fallback to cloudflare
-  if (typeof topojson === 'undefined') {
-    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson-client/3.1.0/topojson-client.min.js"><\/script>');
-  }
-</script>
+<script src="vendor/d3.v7.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
