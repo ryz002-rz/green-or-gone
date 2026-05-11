@@ -1,0 +1,25 @@
+# Editor & OS junk
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Logs
+*.log
+
+# Build / cache
+node_modules/
+.cache/
+dist/
+
+# Local server
+.parcel-cache/
