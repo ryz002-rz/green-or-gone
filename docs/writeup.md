@@ -38,12 +38,11 @@ The dark green / moss / gold palette came from wanting the visualization to feel
 
 ## Development process
 
-Total effort: about 32 person-hours across four people. We split the work by area rather than by feature so each person owned a layer of the stack:
+Total effort: about 32 person-hours across three people. We split the work by area rather than by feature so each person owned a layer of the stack:
 
-- **Member 1** — Data layer: built the country profile lookup in `scripts/generate_data.py`, the seeded random generator for reproducibility, and wrote the CSV schema everything else reads. Also produced the six static exploratory graphs that informed the design.
-- **Member 2** — Map: D3 projection, topojson loading, country path generation, the zoom-pan-click coordination (which was the single hardest bug), and the color scales for both variables.
-- **Member 3** — Controls and interactions: the slider, the variable and display toggles, the play/pause loop, the tooltip with edge-aware positioning, and the shift-click comparison logic.
-- **Member 4** — Sidebar, sparkline, brush filter, the Biggest Change button, and writeup. The brush-to-filter feature took longer than expected because it has to coordinate with the slider — we let the brush override the slider when active, and clear the brush when the slider moves.
+- **Roxanne Wang** — Data layer: built the country profile lookup in `scripts/generate_data.py`, the seeded random generator for reproducibility, and wrote the CSV schema everything else reads. Also produced the six static exploratory graphs that informed the design, and built the sidebar stats panel and sparkline time-series chart.
+- **Keith Gong** — Map: D3 projection, topojson loading, country path generation, the zoom-pan-click coordination (which was the single hardest bug), the color scales for both variables, and the Biggest Change discovery feature.
+- **Ryan Zhang** — Controls, interactions, and writeup: the slider, the variable and display toggles, the play/pause loop, the tooltip with edge-aware positioning, the shift-click comparison logic, and the brushable sparkline filter. The brush-to-filter feature took longer than expected because it has to coordinate with the slider — we let the brush override the slider when active, and clear the brush when the slider moves.
 
 ### What took the longest
 
