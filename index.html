@@ -690,12 +690,11 @@
   <p>The dark green / moss / gold palette came from wanting the visualization to feel like its subject. We tried a neutral dark gray UI first and it felt clinical for a topic that's about living systems. The risk with thematic colors is that the UI competes with the data, so we kept the chrome (panels, borders, text) low-saturation and reserved the saturated greens and golds for the data encodings and selected states.</p>
 
   <h2>Development process</h2>
-  <p>Total effort: about 32 person-hours across four people. We split the work by area rather than by feature so each person owned a layer of the stack:</p>
+  <p>Total effort: about 32 person-hours across three people. We split the work by area rather than by feature so each person owned a layer of the stack:</p>
   <ul>
-    <li><b>Member 1</b> — Data layer: built the country profile lookup in <code>scripts/generate_data.py</code>, the seeded random generator for reproducibility, and wrote the CSV schema everything else reads. Also produced the six static exploratory graphs that informed the design.</li>
-    <li><b>Member 2</b> — Map: D3 projection, topojson loading, country path generation, the zoom-pan-click coordination (which was the single hardest bug), and the color scales for both variables.</li>
-    <li><b>Member 3</b> — Controls and interactions: the slider, the variable and display toggles, the play/pause loop, the tooltip with edge-aware positioning, and the shift-click comparison logic.</li>
-    <li><b>Member 4</b> — Sidebar, sparkline, brush filter, the Biggest Change button, and writeup. The brush-to-filter feature took longer than expected because it has to coordinate with the slider — we let the brush override the slider when active, and clear the brush when the slider moves.</li>
+    <li><b>Roxanne Wang</b> — Data layer: built the country profile lookup in <code>scripts/generate_data.py</code>, the seeded random generator for reproducibility, and wrote the CSV schema everything else reads. Also produced the six static exploratory graphs that informed the design, and built the sidebar stats panel and sparkline time-series chart.</li>
+    <li><b>Keith Gong</b> — Map: D3 projection, topojson loading, country path generation, the zoom-pan-click coordination (which was the single hardest bug), the color scales for both variables, and the Biggest Change discovery feature.</li>
+    <li><b>Ryan Zhang</b> — Controls, interactions, and writeup: the slider, the variable and display toggles, the play/pause loop, the tooltip with edge-aware positioning, the shift-click comparison logic, and the brushable sparkline filter. The brush-to-filter feature took longer than expected because it has to coordinate with the slider — we let the brush override the slider when active, and clear the brush when the slider moves.</li>
   </ul>
 
   <h3>What took the longest</h3>
